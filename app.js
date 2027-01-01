@@ -1,5 +1,5 @@
-import { SITE, SERVICES, byId, PAGES, render } from './content.js';
-import { startIntro } from './intro.js';
+import { SITE, SERVICES, byId, PAGES, render } from './content.js?v=4cface68';
+import { startIntro } from './intro.js?v=4cface68';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const PATHS = document.documentElement.dataset.mode === 'paths';           // real addresses on the live site, #names in previews
@@ -104,7 +104,7 @@ const shot = async () => { // the still picture, cropped the way the page shows 
   const root = document.documentElement; let intro = null, open = false; window.introOn = true;
   if (root.classList.contains('intro')) { if (still) root.classList.remove('intro'); else { intro = await startIntro($('.logo path').getAttribute('d')); shot().then(b => b && !open && intro.picture(b)).catch(() => {}); } }
   const loaded = still ? Promise.resolve(false) : (async () => {
-    try { const { createStreet } = await import('./scene.js');
+    try { const { createStreet } = await import('./scene.js?v=4cface68');
       const s = await createStreet($('#street'), { reduce, onProgress: p => { $('#load i').style.transform = `scaleX(${p})`; intro?.progress(p*.94); } });
       street = window.street = s; s.stops(sections.map(x => x.v), true); onScroll(); s.name(state.biz.trim()); return true;
     } catch (err) { console.error(err); return false; /* the still image and every page work without 3D */ }
