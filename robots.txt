@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://www.sortedsolutions.co.uk/sitemap.xml
