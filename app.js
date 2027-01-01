@@ -1,4 +1,5 @@
 import { SITE, SERVICES, byId, PAGES, render } from './content.js';
+import { startIntro } from './intro.js';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const PATHS = document.documentElement.dataset.mode === 'paths';           // real addresses on the live site, #names in previews
@@ -94,12 +95,25 @@ function restore(d) { if (!d || !('n' in d)) return; Object.assign(state, { biz:
 /* ---------- start ---------- */
 document.documentElement.classList.add('js'); history.scrollRestoration = 'manual'; show(true);
 const hot = window.claude?.hot; hot?.ready ? hot.ready(restore) : restore(hot?.data);
+const shot = async () => { // the still picture, cropped the way the page shows it
+  const u = getComputedStyle($('#stage')).backgroundImage.match(/url\("?(.+?)"?\)/)?.[1]; if (!u) return null; const im = new Image(); im.src = u; await im.decode();
+  const c = document.createElement('canvas'), k = Math.max(innerWidth/im.width, $('#stage').offsetHeight/im.height); c.width = innerWidth; c.height = $('#stage').offsetHeight; c.getContext('2d').drawImage(im, (innerWidth-im.width*k)/2, innerWidth < 900 ? 0 : (innerHeight-im.height*k)/2, im.width*k, im.height*k); return createImageBitmap(c);
+};
 (async () => {
-  const net = navigator.connection; // on data saver or a very small phone, keep the still picture
-  if (net?.saveData || /2g/.test(net?.effectiveType || '') || navigator.deviceMemory < 2) { $('#load').classList.add('done'); return; }
-  try { const { createStreet } = await import('./scene.js');
-    street = await createStreet($('#street'), { reduce, onProgress: p => $('#load i').style.transform = `scaleX(${p})` });
-    window.street = street; street.stops(sections.map(x => x.v), true); onScroll(); street.name(state.biz.trim()); await wait(60); $('#stage').classList.add('on');
-  } catch (err) { console.error(err); /* the still image and every page work without 3D */ }
+  const net = navigator.connection, still = net?.saveData || /2g/.test(net?.effectiveType || '') || navigator.deviceMemory < 2; // on data saver or a very small phone, keep the still picture
+  const root = document.documentElement; let intro = null, open = false; window.introOn = true;
+  if (root.classList.contains('intro')) { if (still) root.classList.remove('intro'); else { intro = await startIntro($('.logo path').getAttribute('d')); shot().then(b => b && !open && intro.picture(b)).catch(() => {}); } }
+  const loaded = still ? Promise.resolve(false) : (async () => {
+    try { const { createStreet } = await import('./scene.js');
+      const s = await createStreet($('#street'), { reduce, onProgress: p => { $('#load i').style.transform = `scaleX(${p})`; intro?.progress(p*.94); } });
+      street = window.street = s; s.stops(sections.map(x => x.v), true); onScroll(); s.name(state.biz.trim()); return true;
+    } catch (err) { console.error(err); return false; /* the still image and every page work without 3D */ }
+  })();
+  if (intro) {
+    const late = ms => new Promise(r => setTimeout(() => r('late'), ms)), got = await Promise.race([loaded, late(11000), intro.skip.then(() => Promise.race([loaded, late(1500)]))]); // nobody waits longer than this
+    if (got === true) { street.settle(); const live = await Promise.race([street.grab(), late(3000)]); if (live !== 'late') intro.picture(live); $('#stage').classList.add('now', 'on'); }
+    open = true; intro.end(); await Promise.race([intro.done, late(9000)]); if (got === true) street.pause(false); await intro.leave(); try { sessionStorage.setItem('ss-intro', '1'); } catch {}
+  }
+  if (await loaded) { await wait(60); $('#stage').classList.add('on'); }
   $('#load').classList.add('done');
 })();

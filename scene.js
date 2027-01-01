@@ -285,7 +285,7 @@ export async function createStreet(canvas, { onProgress, reduce }) {
     qv.set((Math.sign(clip.x)+e[8])/e[0],(Math.sign(clip.y)+e[9])/e[5],-1,(1+e[10])/e[14]); clip.multiplyScalar(2/clip.dot(qv)); e[2]=clip.x; e[6]=clip.y; e[10]=clip.z+1; e[14]=clip.w;
     ground.visible = false; const tm = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping; renderer.setRenderTarget(mirror); renderer.clear(); renderer.render(scene, mirrorCam); renderer.setRenderTarget(null); renderer.toneMapping = tm; ground.visible = true;
   }
-  let moved = 0, paused = false;
+  let moved = 0, paused = false, taken = null;
   function frame(now) {
     raf = 0; if (paused) return;
     if (small && fromT >= 1 && now - moved > 900 && now - last < 30) { raf = requestAnimationFrame(frame); return; } /* idle on a phone: half the frames, half the battery */ const dt = Math.min(.05, (now-last)/1000 || .016), real = now-last; last = now;
@@ -296,7 +296,7 @@ export async function createStreet(canvas, { onProgress, reduce }) {
     if (reduce) busX = due ? 0 : 45; else if (due) { if (busX > .5) busX = -34; busX = Math.min(0, busX + Math.min(15, .25 - busX*1.5)*dt); busV = 1; } else if (busX < 45) { busV = Math.min(16, busV + 9*dt); busX += busV*dt; }
     bot.position.x = busX; bot.visible = busX < 34; sort(reduce ? 1.4 : t);
     screens.BILL.uniforms.amb.value.setScalar(here === 'seo' || here === 'cloud-management' ? .05 : .18); if (!reduce) { rackM.uniforms.t.value = t % 1000; pinK += ((here === 'cloud-management' ? .001 : 1)-pinK)*(1-Math.exp(-dt*4)); pinG.scale.setScalar(pinK); pinG.position.set(.85*(1-pinK), .04+Math.sin(t*1.3)*.05+8*(1-pinK), 0); cloudG.position.y = Math.sin(t*.8)*.07; cloudG.position.x = Math.sin(t*.5)*.05; cards.forEach((o,n) => { const [x,y,z] = o.userData.p, near = level.apps; o.position.set(x + sx*.05*(n+1), y + Math.sin(t*1.1+n*2)*.018, z*(.35+.65*clamp(near)) + Math.sin(t*.9+n)*.02); }); }
-    if (camera.position.y < 9 || frames < 3) reflect(); composer.render();
+    if (camera.position.y < 9 || frames < 3) reflect(); composer.render(); if (taken) { const f = taken; taken = null; f(createImageBitmap(canvas)); paused = true; }
     if (++frames > 40 && frames < 400 && real < 200) { slow = slow*.93 + real*.07; if (slow > 26 && ratio > .85) { ratio = Math.max(.85, ratio*.82); slow = 14; frames = 41; resize(); } }
     if (running) raf = requestAnimationFrame(frame);
   }
@@ -310,7 +310,7 @@ export async function createStreet(canvas, { onProgress, reduce }) {
   last = performance.now(); raf = requestAnimationFrame(frame);
   return {
     stops(list, instant) { stops = list; at = 0; if (instant || reduce || !cur) { fromT = 1; cur = null; } else { from = cur; fromT = 0; } },
-    at(v) { if (v !== at) moved = performance.now(); at = v; }, pause(p) { paused = p; if (!p && !raf) { last = performance.now(); raf = requestAnimationFrame(frame); } }, hover(n) { hover = n; },
+    at(v) { if (v !== at) moved = performance.now(); at = v; }, grab() { return new Promise(r => { taken = r; }); }, pause(p) { paused = p; if (!p && !raf) { last = performance.now(); raf = requestAnimationFrame(frame); } }, hover(n) { hover = n; },
     settle() { opened = 60; for (let i = 0; i < 60; i++) lights(.05, 0); fromT = 1; cur = target(); if (['meta-ads','process'].includes(root(stops[Math.round(at)]))) busX = 0; }, pointer(x,y) { px = reduce?0:x; py = reduce?0:y; },
     name(s) { names.biz = s; for (const k of ['SIGN','LOBBY','WEB','BILL','BUSAD','BUSREAR','REEL','APP']) T[k].redraw(); },
     pick(x,y) { ray.setFromCamera(new THREE.Vector2(x/W*2-1, 1-y/H*2), camera); let b=null, bd=1e9; for (const [n,bx] of hit) { const p = ray.ray.intersectBox(bx, v3); if (p) { const d = p.distanceTo(camera.position); if (d < bd) { bd = d; b = n; } } } return b; },
